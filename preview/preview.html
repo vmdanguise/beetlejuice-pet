@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bitelchus - preview</title>
+<style>
+  body { margin: 0; background: #1e1e24; color: #ddd; font: 14px system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; }
+  #pet { width: 256px; height: 256px; image-rendering: pixelated; background-repeat: no-repeat; }
+  #estado { font-family: monospace; color: #9c6; }
+  button { background: #333; color: #ddd; border: 1px solid #555; padding: 4px 8px; cursor: pointer; }
+  small { color: #888; max-width: 520px; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="pet"></div>
+  <div id="estado">cargando...</div>
+  <div id="botones"></div>
+  <small>Aleatorio de verdad: tipea un rato (duracion al azar) y despues dispara un gag al azar
+  sin repetir el anterior. En Orca la aleatoriedad va horneada en loops largos (ver README).</small>
+<script src="gags.js"></script>
+<script>
+(async () => {
+  const SCALE = 4;
+  const meta = window.GAGS_META;
+  const img = new Image();
+  img.src = window.GAGS_PNG;
+  await img.decode();
+  const pet = document.getElementById('pet');
+  const est = document.getElementById('estado');
+  const F = meta.frame;
+  pet.style.backgroundImage = `url(${window.GAGS_PNG})`;
+  pet.style.backgroundSize = `${img.width * SCALE}px ${img.height * SCALE}px`;
+
+  const gags = Object.keys(meta.gags).filter(n => n !== 'tipear');
+  let cola = [], ultimo = null, forzado = null;
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const show = (row, col) =>
+    pet.style.backgroundPosition = `${-col * F * SCALE}px ${-row * F * SCALE}px`;
+
+  async function play(name, loops = 1) {
+    const g = meta.gags[name];
+    est.textContent = name;
+    for (let l = 0; l < loops; l++)
+      for (let i = 0; i < g.durations.length; i++) {
+        if (forzado && name === 'tipear') return;
+        show(g.row, i);
+        await sleep(g.durations[i]);
+      }
+  }
+
+  function siguiente() {
+    if (forzado) { const f = forzado; forzado = null; return f; }
+    if (!cola.length) {
+      cola = gags.slice().sort(() => Math.random() - 0.5);
+      if (cola[0] === ultimo) cola.push(cola.shift());
+    }
+    return cola.shift();
+  }
+
+  const box = document.getElementById('botones');
+  for (const g of gags) {
+    const b = document.createElement('button');
+    b.textContent = g;
+    b.onclick = () => forzado = g;
+    box.appendChild(b);
+  }
+
+  for (;;) {
+    await play('tipear', 1 + Math.floor(Math.random() * 4));
+    ultimo = siguiente();
+    await play(ultimo);
+  }
+})();
+</script>
+</body>
+</html>
